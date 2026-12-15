@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>시험 알리미</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+/* 방식: 굵은 테두리 + 딱딱한 그림자. 수행평가는 테두리만, 지필시험은 색을 채워 구분 */
+:root{
+  --bg:#e6edff; --card:#ffffff; --card2:#f1f4ff; --ink:#14162b; --muted:#566089; --edge:#14162b;
+  --perf:#0b8a63; --perf-bg:#d5f5e8; --written:#3555ff; --on-written:#ffffff;
+  --hl:#ffd84d; --on-hl:#14162b; --crit:#e2342f; --on-crit:#ffffff; --sun:#d23a3a; --sat:#3555ff;
+  --disp:"Jua","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --body:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1226; --card:#1b1f3d; --card2:#252a52; --ink:#f2f4ff; --muted:#a4acd6; --edge:#8f99f0;
+  --perf:#5fe0b5; --perf-bg:#14382e; --written:#8da0ff; --on-written:#0f1226;
+  --hl:#ffd84d; --on-hl:#14162b; --crit:#ff6f69; --on-crit:#14162b; --sun:#ff8f8a; --sat:#8da0ff;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);
+  padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1,h2,p,ul,ol{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+.wrap{max-width:680px;margin:0 auto;display:grid;gap:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font:400 34px/1.1 var(--disp)}
+.sub{font-size:13px;color:var(--muted)}
+.card{background:var(--card);border:2px solid var(--edge);border-radius:20px;box-shadow:4px 4px 0 var(--edge);padding:16px;min-width:0}
+h2{font:400 20px/1.2 var(--disp);margin-bottom:10px}
+.muted{color:var(--muted);font-size:14px}
+.btn{min-height:46px;padding:0 18px;border-radius:14px;border:2px solid var(--edge);background:var(--card);cursor:pointer;font-weight:700;box-shadow:3px 3px 0 var(--edge)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--edge)}
+.btn.hi{background:var(--hl);color:var(--on-hl)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.small{min-height:34px;padding:0 12px;font-size:13px;box-shadow:2px 2px 0 var(--edge)}
+.danger{background:var(--crit);color:var(--on-crit)}
+
+/* 히어로 */
+.hero{background:var(--hl);color:var(--on-hl);display:grid;gap:4px}
+.hero .big{font:400 76px/1 var(--disp);letter-spacing:-.01em}
+.hero .what{font-weight:700;font-size:18px;overflow-wrap:anywhere}
+.hero .when{font-size:14px;opacity:.8}
+.hero.hot{background:var(--crit);color:var(--on-crit)}
+.hero.none{background:var(--card);color:var(--ink)}
+
+/* 달력 */
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ct{flex:1;text-align:center;font:400 24px/1 var(--disp)}
+.nav{width:42px;height:42px;padding:0;font-size:22px}
+.wds,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.wds span{text-align:center;font-size:12px;color:var(--muted);padding-bottom:4px}
+.wds .s{color:var(--sun)}.wds .t{color:var(--sat)}
+.day{display:flex;flex-direction:column;gap:3px;min-height:62px;padding:4px 3px;background:var(--card2);border:2px solid transparent;border-radius:12px;text-align:left;cursor:pointer;min-width:0}
+.day .n{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;padding:0 3px}
+.day.s .n{color:var(--sun)}.day.t .n{color:var(--sat)}
+.day.out{opacity:.35}
+.day.today .n{background:var(--ink);color:var(--card);border-radius:999px;align-self:flex-start;min-width:22px;text-align:center}
+.day.sel{border-color:var(--edge);background:var(--card)}
+.mk{display:block;font-style:normal;font-size:10px;line-height:1.4;padding:1px 4px;border-radius:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk.perf{background:var(--perf-bg);color:var(--perf);box-shadow:inset 0 0 0 1px var(--perf)}
+.mk.written{background:var(--written);color:var(--on-written)}
+.more{font-size:10px;font-style:normal;color:var(--muted);padding-left:3px}
+.legend{display:flex;gap:8px;margin-top:10px}
+.legend .mk{font-size:12px;padding:2px 9px}
+
+/* 목록 */
+.rows{list-style:none;padding:0}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px 0}
+.row+.row{border-top:2px dashed var(--card2)}
+.dd{font:400 20px/1 var(--disp);min-width:66px;text-align:center;padding:9px 6px 8px;border-radius:12px;border:2px solid var(--edge);background:var(--card2);white-space:nowrap}
+.dd.warn{background:var(--hl);color:var(--on-hl)}
+.dd.crit{background:var(--crit);color:var(--on-crit)}
+.dd.past{opacity:.55;border-style:dashed}
+.bd{min-width:0;overflow-wrap:anywhere}
+.l1{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.l2{font-size:13px;color:var(--muted)}
+.l3{font-size:13px}
+.chip{font-size:11.5px;font-weight:700;line-height:1;padding:4px 8px;border-radius:999px}
+.chip.perf{color:var(--perf);box-shadow:inset 0 0 0 1.5px var(--perf)}
+.chip.written{background:var(--written);color:var(--on-written)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--muted);font-size:13px}
+.tag{font-size:11.5px;line-height:1;padding:4px 8px;border-radius:999px;background:var(--card2);color:var(--muted)}
+.ckb+.ckb{margin-top:16px;padding-top:14px;border-top:2px dashed var(--card2)}
+.ckh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.ckl{list-style:none;padding:0;display:grid;gap:2px}
+.ckl li{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 0}
+.ckl label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.ckl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--ink)}
+.ckl small{flex:none;color:var(--muted);font-size:12px;padding-top:3px}
+.ckl .done label span{text-decoration:line-through;color:var(--muted)}
+.ckl .late small{color:var(--crit);font-weight:700}
+
+/* 설정 */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.pill{min-height:38px;padding:0 14px;border-radius:999px;border:2px solid var(--edge);background:var(--card);cursor:pointer;font-weight:600}
+.pill[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.stack{display:grid;gap:10px}
+.steps{padding-left:20px;margin-top:10px;color:var(--muted);font-size:13px}
+
+/* 추가 버튼, 시트 */
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;min-height:56px;padding:0 22px;font-size:16px}
+.sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,12,28,.55)}
+.panel{width:min(520px,100%);max-height:100%;overflow:auto;background:var(--card);border:2px solid var(--edge);border-bottom:0;border-radius:22px 22px 0 0;padding:20px max(16px,env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom))}
+.fld{display:grid;gap:6px;margin:0 0 14px;padding:0;border:0;min-width:0}
+.fld>span,.fld>legend{font-weight:700;font-size:13px;padding:0}
+input[type=text],input[type=date],textarea{width:100%;min-height:46px;padding:9px 12px;border:2px solid var(--edge);border-radius:12px;background:var(--card2);font-size:16px}
+textarea{resize:vertical}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:grid;place-items:center;min-height:46px;border:2px solid var(--edge);border-radius:12px;font-weight:700;background:var(--card2)}
+.seg input:checked+span{background:var(--hl);color:var(--on-hl)}
+.seg input:focus-visible+span{outline:3px solid var(--hl);outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp{flex:1}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;max-width:calc(100% - 32px);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px}
+@media (min-width:640px){.sheet{align-items:center}.panel{border-radius:22px;border-bottom:2px solid var(--edge)}.day{min-height:84px}.mk{font-size:11.5px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <div><h1>시험 알리미</h1><p class="sub">수행평가 · 지필시험 D-day</p></div>
+  </header>
+
+  <section class="card hero" id="hero" aria-live="polite"></section>
+
+  <section class="card" id="checks" hidden></section>
+
+  <section class="card">
+    <div class="ch">
+      <button type="button" class="btn nav" data-a="prev" aria-label="이전 달">‹</button>
+      <div class="ct" id="ct"></div>
+      <button type="button" class="btn nav" data-a="next" aria-label="다음 달">›</button>
+      <button type="button" class="btn small" data-a="today">오늘</button>
+    </div>
+    <div class="wds" aria-hidden="true"><span class="s">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="t">토</span></div>
+    <div class="grid" id="grid"></div>
+    <div class="legend"><span class="mk perf">수행평가</span><span class="mk written">지필시험</span></div>
+  </section>
+
+  <section class="card" id="day"></section>
+  <section class="card" id="list"></section>
+
+  <section class="card">
+    <h2>알림</h2>
+    <p class="muted">알림 받을 날을 고르세요. 아침에 이 페이지를 열면 해당하는 시험을 알려줘요.</p>
+    <div class="chips" id="chips" role="group" aria-label="알림 받을 날"></div>
+    <div class="stack">
+      <button type="button" class="btn hi block" id="notifBtn" data-a="notif">브라우저 알림 켜기</button>
+      <p class="muted" id="notifInfo"></p>
+      <button type="button" class="btn block" id="icsBtn" data-a="ics">휴대폰 캘린더용 파일(.ics) 저장</button>
+      <p class="muted">닫혀 있을 때도 알림을 받으려면 이 파일을 휴대폰 캘린더에 추가하세요. 정해진 날 아침 8시에 캘린더 앱이 알려줘요. 일정을 고치면 파일을 다시 받아 추가해야 해요.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>백업</h2>
+    <div class="acts">
+      <button type="button" class="btn small" data-a="backup">백업 저장</button>
+      <button type="button" class="btn small" data-a="restore">백업 불러오기</button>
+    </div>
+    <p class="muted" style="margin-top:10px">일정은 이 브라우저에 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요.</p>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </section>
+</div>
+
+<button type="button" class="btn hi fab" data-a="add">+ 시험 추가</button>
+
+<div class="sheet" id="sheet" hidden>
+  <form class="panel" id="form" role="dialog" aria-modal="true" aria-labelledby="st">
+    <h2 id="st">시험 추가</h2>
+    <label class="fld"><span>과목</span><input type="text" id="fs" list="subj" maxlength="30" required autocomplete="off" placeholder="예: 수학"></label>
+    <fieldset class="fld"><legend>종류</legend><div class="seg">
+      <label><input type="radio" name="kind" value="perf" checked><span>수행평가</span></label>
+      <label><input type="radio" name="kind" value="written"><span>지필시험</span></label>
+    </div></fieldset>
+    <label class="fld"><span>내용 (선택)</span><input type="text" id="ft" maxlength="60" autocomplete="off" placeholder="예: 보고서 제출"></label>
+    <label class="fld"><span>날짜</span><input type="date" id="fd" required></label>
+    <label class="fld"><span>메모 (선택)</span><textarea id="fm" rows="2" maxlength="200" placeholder="준비물, 범위, 교시 등"></textarea></label>
+    <div class="fld"><span id="fcl">준비 체크리스트 (한 줄에 하나)</span>
+      <textarea id="fc" rows="5" aria-labelledby="fcl" placeholder="비워 두면 새 수행평가는 저장할 때 자동으로 만들어져요"></textarea>
+      <button type="button" class="btn small" data-a="gen" style="justify-self:start">자동으로 채우기</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn small danger" id="fdel" data-a="del" hidden>삭제</button>
+      <span class="sp"></span>
+      <button type="button" class="btn" data-a="close">취소</button>
+      <button type="submit" class="btn hi">저장</button>
+    </div>
+    <datalist id="subj"><option value="국어"><option value="수학"><option value="영어"><option value="사회"><option value="과학"><option value="한국사"><option value="체육"><option value="음악"><option value="미술"><option value="기술·가정"><option value="정보"><option value="도덕"><option value="한문"><option value="제2외국어"></datalist>
+  </form>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const KEY = 'exam-notifier.v1';
+const WD = ['일','월','화','수','목','금','토'];
+const KIND = { perf: '수행평가', written: '지필시험' };
+const LEADS = [0,1,2,3,5,7,14];
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const today0 = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const daysTo = s => Math.round((parse(s) - today0()) / 86400000);
+const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(parse(s)) === s;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = s => { const d = parse(s); return `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`; };
+const dl = n => n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`;
+const cmp = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.subject.localeCompare(b.subject, 'ko');
+const newId = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+const t0 = today0();
+const S = { exams: [], leads: [0,1,3,7], notified: {}, y: t0.getFullYear(), m: t0.getMonth(), sel: ymd(t0), editId: null, pastOpen: false, opener: null };
+let toastT = 0, delArmed = false, delT = 0;
+
+function norm(x) {
+  if (!x || typeof x !== 'object') return null;
+  const subject = String(x.subject || '').trim().slice(0, 30), date = String(x.date || '');
+  if (!subject || !validDate(date)) return null;
+  let id = String(x.id || '');
+  if (!/^[A-Za-z0-9_-]{1,60}$/.test(id)) id = newId();
+  return { id, subject, date, kind: x.kind === 'written' ? 'written' : 'perf', title: String(x.title || '').trim().slice(0, 60), memo: String(x.memo || '').trim().slice(0, 200),
+    checks: Array.isArray(x.checks) ? x.checks.slice(0, 30).map(c => ({ t: String((c && c.t) || '').trim().slice(0, 80), due: c && validDate(String(c.due || '')) ? String(c.due) : null, done: !!(c && c.done) })).filter(c => c.t) : [] };
+}
+function load() {
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (Array.isArray(o.exams)) S.exams = o.exams.map(norm).filter(Boolean);
+    if (Array.isArray(o.leads)) S.leads = o.leads.filter(n => LEADS.includes(n));
+    if (o.notified && typeof o.notified === 'object') S.notified = o.notified;
+  } catch (e) {}
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ exams: S.exams, leads: S.leads, notified: S.notified })); }
+  catch (e) { toast('이 브라우저에서는 저장할 수 없어요. 시크릿 모드인지 확인해 주세요.'); }
+}
+const win = () => S.leads.length ? Math.max(...S.leads) : 7;
+
+/* ---------- 화면 ---------- */
+function row(e) {
+  const n = daysTo(e.date), c = n < 0 ? 'past' : n <= 1 ? 'crit' : n <= win() ? 'warn' : '';
+  return `<li class="row"><span class="dd ${c}">${dl(n)}</span><div class="bd">
+    <div class="l1"><strong>${esc(e.subject)}</strong><span class="chip ${e.kind}">${KIND[e.kind]}</span>${e.checks.length ? `<span class="tag">준비 ${e.checks.filter(c => c.done).length}/${e.checks.length}</span>` : ''}</div>
+    <div class="l2">${e.title ? esc(e.title) + ' · ' : ''}${fmt(e.date)}</div>${e.memo ? `<div class="l3">${esc(e.memo)}</div>` : ''}</div>
+    <button type="button" class="btn small" data-a="edit" data-id="${esc(e.id)}">수정</button></li>`;
+}
+const rows = l => `<ul class="rows">${l.map(row).join('')}</ul>`;
+
+function renderHero() {
+  const up = S.exams.filter(e => daysTo(e.date) >= 0).sort(cmp);
+  const el = $('#hero');
+  if (!up.length) {
+    el.className = 'card hero none';
+    el.innerHTML = '<div class="what">아직 등록한 시험이 없어요</div><div class="when">아래 ‘+ 시험 추가’ 버튼으로 첫 일정을 넣어 보세요.</div>';
+    return;
+  }
+  const e = up[0], n = daysTo(e.date), more = up.filter(x => x.date === e.date).length - 1;
+  el.className = 'card hero' + (n <= 1 ? ' hot' : '');
+  el.innerHTML = `<div class="when">가장 가까운 시험</div><div class="big">${dl(n)}</div>
+    <div class="what">${esc(e.subject)} ${KIND[e.kind]}${e.title ? ' · ' + esc(e.title) : ''}${more > 0 ? ` 외 ${more}개` : ''}</div>
+    <div class="when">${fmt(e.date)}</div>`;
+}
+function renderCal() {
+  $('#ct').textContent = `${S.y}년 ${S.m+1}월`;
+  const first = new Date(S.y, S.m, 1), dim = new Date(S.y, S.m+1, 0).getDate();
+  const weeks = Math.ceil((first.getDay() + dim) / 7), by = {}, ts = ymd(today0());
+  S.exams.forEach(e => (by[e.date] = by[e.date] || []).push(e));
+  let h = '';
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(S.y, S.m, 1 - first.getDay() + i), s = ymd(d), ev = (by[s] || []).sort(cmp), w = d.getDay();
+    const c = ['day']; if (d.getMonth() !== S.m) c.push('out'); if (s === ts) c.push('today'); if (s === S.sel) c.push('sel'); if (w === 0) c.push('s'); if (w === 6) c.push('t');
+    let mk = ev.slice(0, ev.length > 2 ? 1 : 2).map(e => `<i class="mk ${e.kind}">${esc(e.subject)}</i>`).join('');
+    if (ev.length > 2) mk += `<i class="more">+${ev.length - 1}</i>`;
+    h += `<button type="button" class="${c.join(' ')}" data-a="pick" data-d="${s}" aria-pressed="${s === S.sel}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일${ev.length ? ', 일정 ' + ev.length + '개' : ''}"><span class="n">${d.getDate()}</span>${mk}</button>`;
+  }
+  $('#grid').innerHTML = h;
+}
+function renderDay() {
+  const l = S.exams.filter(e => e.date === S.sel).sort(cmp);
+  $('#day').innerHTML = `<h2>${fmt(S.sel)}</h2>` + (l.length ? rows(l) : '<p class="muted">이 날은 시험이 없어요.</p>');
+}
+function renderList() {
+  const all = S.exams.slice().sort(cmp), up = all.filter(e => daysTo(e.date) >= 0), past = all.filter(e => daysTo(e.date) < 0).reverse();
+  let h = `<h2>다가오는 시험 ${up.length}개</h2>` + (up.length ? rows(up) : '<p class="muted">등록한 시험이 없어요.</p>');
+  if (past.length) h += `<details id="past"${S.pastOpen ? ' open' : ''}><summary>지난 시험 ${past.length}개</summary>${rows(past)}</details>`;
+  $('#list').innerHTML = h;
+}
+function renderChips() {
+  $('#chips').innerHTML = LEADS.map(n => `<button type="button" class="pill" data-a="lead" data-n="${n}" aria-pressed="${S.leads.includes(n)}">${n === 0 ? '당일' : n + '일 전'}</button>`).join('');
+}
+function renderNotif() {
+  const b = $('#notifBtn'), i = $('#notifInfo');
+  if (!('Notification' in window)) { b.disabled = true; i.textContent = '이 브라우저는 알림을 지원하지 않아요. 아래 캘린더 파일을 쓰세요.'; return; }
+  const p = Notification.permission;
+  b.disabled = p === 'granted';
+  b.textContent = p === 'granted' ? '브라우저 알림 켜짐' : '브라우저 알림 켜기';
+  i.textContent = p === 'granted' ? '이 페이지를 열어 둔 동안, 선택한 날에 해당하는 시험을 알려줘요.'
+    : p === 'denied' ? '알림이 차단돼 있어요. 브라우저 설정에서 허용해 주세요.' : '버튼을 누르고 알림을 허용해 주세요.';
+}
+/* ---------- 준비 체크리스트 (규칙 기반 자동 생성) ---------- */
+const PLANS = {
+  written: [['시험 범위와 일정 확인',0],['교과서·프린트 1회독',.25],['문제집·기출 풀기',.5],['틀린 문제 오답 정리',.7],['암기할 내용 마무리',.9],['전날: 준비물과 컨디션 확인',-1]],
+  report: [['평가 기준(채점표)과 제출 방법 확인',0],['주제 정하고 자료 조사',.2],['개요 짜기',.4],['초안 쓰기',.6],['맞춤법·출처·분량 검토',.85],['제출 형식 확인하고 제출',1]],
+  presentation: [['평가 기준과 발표 시간 확인',0],['자료 조사',.2],['슬라이드 만들기',.45],['발표 대본 쓰기',.6],['소리 내어 2번 연습',.8],['시간 재며 리허설',.92],['전날: 파일 백업과 준비물 확인',-1]],
+  speaking: [['평가 기준과 주제 확인',0],['대본·핵심 문장 만들기',.25],['소리 내어 읽으며 외우기',.5],['녹음해서 발음·속도 점검',.75],['가족이나 친구 앞에서 연습',.9],['전날: 마지막 연습',-1]],
+  practical: [['평가 항목과 기준 확인',0],['필요한 준비물 챙기기',.2],['기본 동작 반복 연습',.5],['실전처럼 연습',.8],['전날: 복장과 준비물 확인',-1]],
+  writing: [['평가 범위와 기준 확인',0],['핵심 개념 정리',.3],['예상 문제 풀어 보기',.6],['답안 써 보고 점검',.85],['전날: 준비물 확인',-1]],
+  other: [['평가 기준과 범위 확인',0],['준비물과 자료 챙기기',.2],['본격적으로 준비하기',.5],['중간 점검',.75],['마무리 점검',.92],['전날: 준비물 확인',-1]],
+};
+function planFor(ex) {
+  if (ex.kind === 'written') return PLANS.written;
+  const t = (ex.subject + ' ' + ex.title).toLowerCase();
+  if (/보고서|실험|탐구|논문|리포트|과제|제출|독서|감상문/.test(t)) return PLANS.report;
+  if (/발표|프레젠|ppt|피피티|토론/.test(t)) return PLANS.presentation;
+  if (/말하기|스피치|면접|낭독|회화|듣기|speaking/.test(t)) return PLANS.speaking;
+  if (/실기|체육|배드민턴|달리기|농구|축구|배구|줄넘기|연주|노래|그리기|만들기|악기|수영|체력|음악|미술/.test(t)) return PLANS.practical;
+  if (/서술|논술|쓰기|퀴즈|필기|암기/.test(t)) return PLANS.writing;
+  return PLANS.other;
+}
+function gen(ex) {
+  const T = Math.max(0, daysTo(ex.date)), t = today0();
+  return planFor(ex).map(([text, p]) => {
+    const off = p < 0 ? Math.max(0, T - 1) : Math.min(T, Math.round(T * p));
+    return { t: text, due: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + off)), done: false };
+  });
+}
+function renderChecks() {
+  const l = S.exams.filter(e => daysTo(e.date) >= 0 && e.checks.length).sort(cmp), el = $('#checks');
+  el.hidden = !l.length;
+  if (!l.length) return;
+  el.innerHTML = '<h2>준비 체크리스트</h2>' + l.map(e => {
+    const n = daysTo(e.date), done = e.checks.filter(c => c.done).length;
+    return `<div class="ckb"><div class="ckh"><strong>${esc(e.subject)}${e.title ? ' · ' + esc(e.title) : ''}</strong><span class="tag">${dl(n)}</span><span class="tag">${done}/${e.checks.length}</span></div><ul class="ckl">` +
+      e.checks.map((c, i) => {
+        const dn = c.due ? daysTo(c.due) : null, late = !c.done && dn !== null && dn < 0;
+        const lab = dn === null ? '' : late ? '기한 지남' : dn === 0 ? '오늘까지' : `${parse(c.due).getMonth() + 1}/${parse(c.due).getDate()}까지`;
+        return `<li class="${c.done ? 'done' : ''}${late ? ' late' : ''}"><label><input type="checkbox" data-a="chk" data-id="${esc(e.id)}" data-i="${i}"${c.done ? ' checked' : ''}><span>${esc(c.t)}</span></label><small>${lab}</small></li>`;
+      }).join('') + '</ul></div>';
+  }).join('');
+}
+
+function render() { renderHero(); renderChecks(); renderCal(); renderDay(); renderList(); renderNotif(); $('#icsBtn').disabled = !S.exams.some(e => daysTo(e.date) >= 0); }
+
+/* ---------- 알림 ---------- */
+function checkNotify() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const ts = ymd(today0()); let changed = false;
+  Object.keys(S.notified).forEach(k => { if (!k.endsWith('|' + ts)) { delete S.notified[k]; changed = true; } });
+  S.exams.forEach(e => {
+    const n = daysTo(e.date), k = e.id + '|' + ts;
+    if (n < 0 || !S.leads.includes(n) || S.notified[k]) return;
+    try {
+      new Notification(`${e.subject} ${KIND[e.kind]} ${dl(n)}`, { body: `${e.title ? e.title + ' · ' : ''}${fmt(e.date)}` });
+      S.notified[k] = 1; changed = true;
+    } catch (err) {}
+  });
+  if (changed) save();
+}
+
+/* ---------- ics / 파일 ---------- */
+const ie = s => String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function fold(line) {
+  const enc = new TextEncoder(); if (enc.encode(line).length <= 75) return line;
+  const p = []; let cur = '', len = 0, max = 75;
+  for (const ch of line) { const b = enc.encode(ch).length; if (len + b > max) { p.push(cur); cur = ch; len = b; max = 74; } else { cur += ch; len += b; } }
+  p.push(cur); return p.join('\r\n ');
+}
+function buildIcs(list) {
+  const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const cp = d => `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Exam Notifier//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:' + ie('시험 일정')];
+  const leads = S.leads.slice().sort((a, b) => a - b);
+  list.forEach(e => {
+    const d = parse(e.date), nx = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    const sum = `${e.subject} ${KIND[e.kind]}` + (e.title ? ` · ${e.title}` : '');
+    L.push('BEGIN:VEVENT', `UID:${e.id}@exam-notifier`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${cp(d)}`, `DTEND;VALUE=DATE:${cp(nx)}`, 'SUMMARY:' + ie(sum));
+    if (e.memo) L.push('DESCRIPTION:' + ie(e.memo));
+    leads.forEach(n => L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + ie(n === 0 ? `오늘 ${sum}` : `D-${n} ${sum}`), 'TRIGGER:' + (n === 0 ? 'PT8H' : `-PT${24*n-8}H`), 'END:VALARM'));
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.map(fold).join('\r\n') + '\r\n';
+}
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ---------- 입력 시트 ---------- */
+const sheet = $('#sheet'), form = $('#form'), app = $('#app');
+function openSheet(ex) {
+  S.editId = ex ? ex.id : null; delArmed = false;
+  $('#st').textContent = ex ? '시험 수정' : '시험 추가';
+  $('#fs').value = ex ? ex.subject : ''; form.elements.kind.value = ex ? ex.kind : 'perf';
+  $('#ft').value = ex ? ex.title : ''; $('#fd').value = ex ? ex.date : S.sel; $('#fm').value = ex ? ex.memo : '';
+  $('#fc').value = ex ? ex.checks.map(c => c.t).join('\n') : ''; S.pendingGen = [];
+  const d = $('#fdel'); d.hidden = !ex; d.textContent = '삭제';
+  S.opener = document.activeElement; sheet.hidden = false; app.inert = true;
+  setTimeout(() => $('#fs').focus(), 0);
+}
+function closeSheet() { sheet.hidden = true; app.inert = false; clearTimeout(delT); if (S.opener && S.opener.isConnected) S.opener.focus({ preventScroll: true }); }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
+
+form.addEventListener('submit', ev => {
+  ev.preventDefault();
+  const ex = norm({ id: S.editId || newId(), subject: $('#fs').value, kind: form.elements.kind.value, title: $('#ft').value, date: $('#fd').value, memo: $('#fm').value });
+  if (!ex) { toast('과목과 날짜를 확인해 주세요.'); return; }
+  const prev = S.editId ? ((S.exams.find(e => e.id === S.editId) || {}).checks || []) : [];
+  const pool = prev.concat(S.pendingGen || []);
+  const lines = $('#fc').value.split('\n').map(s => s.trim().slice(0, 80)).filter(Boolean).slice(0, 30);
+  let checks = lines.map(t => { const m = pool.find(c => c.t === t); return m ? { t, due: m.due, done: m.done } : { t, due: null, done: false }; });
+  let auto = false;
+  if (!checks.length && !S.editId && ex.kind === 'perf') { checks = gen(ex); auto = true; }
+  ex.checks = checks;
+  const i = S.exams.findIndex(e => e.id === ex.id);
+  if (i >= 0) S.exams[i] = ex; else S.exams.push(ex);
+  const d = parse(ex.date); S.sel = ex.date; S.y = d.getFullYear(); S.m = d.getMonth();
+  save(); closeSheet(); render(); checkNotify(); toast(auto ? '저장했어요. 준비 체크리스트도 만들었어요.' : '저장했어요.');
+});
+
+document.addEventListener('click', ev => {
+  if (ev.target === sheet) { closeSheet(); return; }
+  const el = ev.target.closest('[data-a]'); if (!el) return;
+  switch (el.dataset.a) {
+    case 'add': openSheet(null); break;
+    case 'edit': { const ex = S.exams.find(e => e.id === el.dataset.id); if (ex) openSheet(ex); break; }
+    case 'close': closeSheet(); break;
+    case 'gen': {
+      const subject = $('#fs').value.trim(), date = $('#fd').value;
+      if (!subject || !validDate(date)) { toast('과목과 날짜를 먼저 입력해 주세요.'); break; }
+      const cs = gen({ subject, title: $('#ft').value.trim(), date, kind: form.elements.kind.value });
+      S.pendingGen = cs; $('#fc').value = cs.map(c => c.t).join('\n'); break;
+    }
+    case 'chk': {
+      const ex = S.exams.find(e => e.id === el.dataset.id), i = +el.dataset.i;
+      if (!ex || !ex.checks[i]) break;
+      ex.checks[i].done = el.checked; save(); renderChecks(); renderList(); renderDay();
+      const b = $(`#checks [data-id="${el.dataset.id}"][data-i="${i}"]`); if (b) b.focus({ preventScroll: true });
+      break;
+    }
+    case 'del':
+      if (!delArmed) { delArmed = true; el.textContent = '한 번 더 누르면 삭제'; clearTimeout(delT); delT = setTimeout(() => { delArmed = false; el.textContent = '삭제'; }, 4000); break; }
+      S.exams = S.exams.filter(e => e.id !== S.editId); save(); closeSheet(); render(); toast('삭제했어요.'); break;
+    case 'prev': S.m--; if (S.m < 0) { S.m = 11; S.y--; } renderCal(); break;
+    case 'next': S.m++; if (S.m > 11) { S.m = 0; S.y++; } renderCal(); break;
+    case 'today': { const t = today0(); S.y = t.getFullYear(); S.m = t.getMonth(); S.sel = ymd(t); render(); break; }
+    case 'pick': { const d = parse(el.dataset.d); S.sel = el.dataset.d; S.y = d.getFullYear(); S.m = d.getMonth(); renderCal(); renderDay(); break; }
+    case 'lead': {
+      const n = +el.dataset.n, i = S.leads.indexOf(n);
+      if (i >= 0) S.leads.splice(i, 1); else { S.leads.push(n); S.leads.sort((a, b) => a - b); }
+      el.setAttribute('aria-pressed', String(i < 0)); save(); renderHero(); renderList(); break;
+    }
+    case 'notif':
+      Notification.requestPermission().then(() => { renderNotif(); checkNotify(); }).catch(() => renderNotif()); break;
+    case 'ics': {
+      const l = S.exams.filter(e => daysTo(e.date) >= 0).sort(cmp);
+      if (!l.length) { toast('담을 시험이 없어요.'); break; }
+      download('시험일정.ics', buildIcs(l), 'text/calendar;charset=utf-8'); toast('파일을 저장했어요. 열어서 캘린더에 추가하세요.'); break;
+    }
+    case 'backup':
+      download('시험알리미-백업.json', JSON.stringify({ app: 'exam-notifier', v: 1, exams: S.exams, leads: S.leads }, null, 2), 'application/json'); toast('백업 파일을 저장했어요.'); break;
+    case 'restore': $('#file').click(); break;
+  }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !sheet.hidden) closeSheet(); });
+document.addEventListener('toggle', ev => { if (ev.target.id === 'past') S.pastOpen = ev.target.open; }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); checkNotify(); } });
+$('#file').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text()), list = Array.isArray(data) ? data : data.exams;
+    if (!Array.isArray(list)) throw 0;
+    let n = 0;
+    list.slice(0, 500).forEach(x => { const ex = norm(x); if (!ex) return; const i = S.exams.findIndex(e => e.id === ex.id); if (i >= 0) S.exams[i] = ex; else S.exams.push(ex); n++; });
+    save(); render(); toast(n ? `${n}개를 불러왔어요.` : '불러올 일정이 없었어요.');
+  } catch (e) { toast('백업 파일을 읽지 못했어요.'); }
+});
+
+load(); renderChips(); render(); checkNotify();
+setInterval(checkNotify, 60000);
+})();
+</script>
+</body>
+</html>
